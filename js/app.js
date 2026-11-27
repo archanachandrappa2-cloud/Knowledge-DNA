@@ -39,10 +39,58 @@
   let insightPath = '';
   let insightConcept = '';
   let insightAttempt = '';
+  let documentLimits = { maxBytes: 4 * 1024 * 1024, pdfBytes: 30 * 1024 * 1024,
+    pdfPages: 300, inlineChars: 12000 };
+  let extractedImport = null;
+  const originalSources = window.knowledgeSources;
+  const utf8 = new TextEncoder();
+  let localSaving = Promise.resolve();
+  let documentGraphInstance = null;
   let voiceSession = null;
   const editorTime = new WeakMap();
   const languages = { en: { label: 'English', locale: 'en-IN' }, kn: { label: 'Kannada', locale: 'kn-IN' }, hi: { label: 'Hindi', locale: 'hi-IN' } };
   const levels = { beginner: 'Beginner', intermediate: 'Intermediate', expert: 'Expert' };
+  const stageLocales = {
+    en: {
+      stages, recall: 'Recall', stage: 'Stage', of: 'of', goal: 'Your goal', source: 'Read the original source', excerpts: 'Original source excerpts',
+      teach: 'Teach the idea in your own words. Explain how it works and give an example.',
+      connect: 'Use the source to explain how two concepts relate.',
+      due: 'prompts due. Start with the first prompt.', caughtUp: 'You are caught up. Review dates are listed under Improve.',
+      unreviewed: 'Try this prompt to get a next step and review date.', review: 'Review', history: 'Previously saved feedback',
+      reference: 'Reference answer', strength: 'Strength', gap: 'Gap', evidence: 'Original source evidence',
+      next: 'Next step', self: 'Guided self-check', save: 'Save your confidence to schedule a review.',
+      misconceptions: 'Misconceptions to revisit', claim: 'Your claim', correction: 'Correction',
+      answer: 'Your answer', placeholder: 'Write your answer from memory', voicePlaceholder: 'Type your answer or edit the transcript here',
+      read: 'Read explanation aloud', feedback: 'Read feedback aloud', insights: 'Open learning insights'
+    },
+    kn: {
+      stages: ['ಅನ್ವೇಷಿಸಿ', 'ಸಂಪರ್ಕಿಸಿ', 'ಅರ್ಥಮಾಡಿಕೊಳ್ಳಿ', 'ವಿವರಿಸಿ', 'ಅನ್ವಯಿಸಿ', 'ನೆನಪಿಸಿಕೊಳ್ಳಿ', 'ಸುಧಾರಿಸಿ'],
+      recall: 'ನೆನಪಿಸಿಕೊಳ್ಳಿ', stage: 'ಹಂತ', of: '/', goal: 'ನಿಮ್ಮ ಗುರಿ', source: 'ಮೂಲ ಪಠ್ಯವನ್ನು ಓದಿ', excerpts: 'ಮೂಲ ಪಠ್ಯದ ಆಯ್ದ ಭಾಗಗಳು',
+      teach: 'ವಿಚಾರವನ್ನು ನಿಮ್ಮದೇ ಮಾತುಗಳಲ್ಲಿ ಕಲಿಸಿ. ಅದು ಹೇಗೆ ಕೆಲಸ ಮಾಡುತ್ತದೆ ಎಂದು ವಿವರಿಸಿ ಮತ್ತು ಉದಾಹರಣೆ ಕೊಡಿ.',
+      connect: 'ಮೂಲ ಪಠ್ಯವನ್ನು ಬಳಸಿ ಎರಡು ಪರಿಕಲ್ಪನೆಗಳ ಸಂಬಂಧವನ್ನು ವಿವರಿಸಿ.',
+      due: 'ಪ್ರಶ್ನೆಗಳ ಮರುಅಭ್ಯಾಸ ಬಾಕಿಯಿದೆ. ಮೊದಲ ಪ್ರಶ್ನೆಯಿಂದ ಪ್ರಾರಂಭಿಸಿ.', caughtUp: 'ಮರುಅಭ್ಯಾಸ ಬಾಕಿಯಿಲ್ಲ. ಮರುಅಭ್ಯಾಸದ ದಿನಾಂಕಗಳನ್ನು ಸುಧಾರಣೆಯ ಹಂತದಲ್ಲಿ ನೋಡಿ.',
+      unreviewed: 'ಮುಂದಿನ ಹೆಜ್ಜೆ ಮತ್ತು ಮರುಅಭ್ಯಾಸದ ದಿನಾಂಕಕ್ಕಾಗಿ ಈ ಪ್ರಶ್ನೆಗೆ ಉತ್ತರಿಸಿ.', review: 'ಮರುಅಭ್ಯಾಸ', history: 'ಈ ಹಿಂದೆ ಉಳಿಸಿದ ಪ್ರತಿಕ್ರಿಯೆ',
+      reference: 'ಮಾದರಿ ಉತ್ತರ', strength: 'ಉತ್ತಮ ಅಂಶ', gap: 'ಸುಧಾರಿಸಬೇಕಾದ ಅಂಶ', evidence: 'ಮೂಲ ಪಠ್ಯದ ಸಾಕ್ಷ್ಯ',
+      next: 'ಮುಂದಿನ ಹೆಜ್ಜೆ', self: 'ಸ್ವಯಂ ಪರಿಶೀಲನೆ', save: 'ಮರುಅಭ್ಯಾಸದ ದಿನಾಂಕ ನಿಗದಿಪಡಿಸಲು ನಿಮ್ಮ ವಿಶ್ವಾಸದ ಮಟ್ಟವನ್ನು ಉಳಿಸಿ.',
+      misconceptions: 'ಸರಿಪಡಿಸಬೇಕಾದ ತಪ್ಪು ಕಲ್ಪನೆಗಳು', claim: 'ನಿಮ್ಮ ಹೇಳಿಕೆ', correction: 'ತಿದ್ದುಪಡಿ',
+      answer: 'ನಿಮ್ಮ ಉತ್ತರ', placeholder: 'ನೆನಪಿನಿಂದ ಉತ್ತರವನ್ನು ಬರೆಯಿರಿ', voicePlaceholder: 'ಉತ್ತರವನ್ನು ಬರೆಯಿರಿ ಅಥವಾ ಧ್ವನಿ ಪಠ್ಯವನ್ನು ತಿದ್ದಿ',
+      read: 'ವಿವರಣೆಯನ್ನು ಓದಿ ಕೇಳಿಸಿ', feedback: 'ಪ್ರತಿಕ್ರಿಯೆಯನ್ನು ಓದಿ ಕೇಳಿಸಿ', insights: 'ಕಲಿಕೆಯ ಒಳನೋಟಗಳನ್ನು ತೆರೆಯಿರಿ'
+    },
+    hi: {
+      stages: ['खोजें', 'जोड़ें', 'समझें', 'समझाएँ', 'लागू करें', 'दोहराएँ', 'सुधारें'],
+      recall: 'याद करें', stage: 'चरण', of: '/', goal: 'आपका लक्ष्य', source: 'मूल सामग्री पढ़ें', excerpts: 'मूल सामग्री के अंश',
+      teach: 'विचार को अपने शब्दों में सिखाएँ। बताएँ कि वह कैसे काम करता है और एक उदाहरण दें।',
+      connect: 'मूल सामग्री की मदद से दो अवधारणाओं का संबंध समझाएँ।',
+      due: 'प्रश्नों का अभ्यास बाकी है। पहले प्रश्न से शुरू करें।', caughtUp: 'अभी कोई अभ्यास बाकी नहीं है। समीक्षा की तारीखें सुधार के चरण में देखें।',
+      unreviewed: 'अगला कदम और समीक्षा की तारीख पाने के लिए इस प्रश्न का उत्तर दें।', review: 'समीक्षा', history: 'पहले से सहेजी गई प्रतिक्रिया',
+      reference: 'संदर्भ उत्तर', strength: 'मज़बूत पक्ष', gap: 'सुधार की गुंजाइश', evidence: 'मूल सामग्री से प्रमाण',
+      next: 'अगला कदम', self: 'स्वयं जाँच', save: 'समीक्षा तय करने के लिए अपना आत्मविश्वास स्तर सहेजें।',
+      misconceptions: 'सुधारने योग्य गलत धारणाएँ', claim: 'आपका दावा', correction: 'सुधार',
+      answer: 'आपका उत्तर', placeholder: 'याद करके अपना उत्तर लिखें', voicePlaceholder: 'उत्तर लिखें या ऑडियो से बने पाठ को संपादित करें',
+      read: 'व्याख्या सुनें', feedback: 'प्रतिक्रिया सुनें', insights: 'सीखने की प्रगति देखें'
+    }
+  };
+  const labelsFor = (language) => stageLocales[language] || stageLocales.en;
   const preferencesFor = (material) => ({ level: material.level || 'intermediate', language: material.language || 'en' });
   const assessedConcepts = (material) => material.assessmentConcepts || material.concepts || [];
   const assessedScore = (entry) => Number.isInteger(entry?.score) && entry.score >= 0 && entry.score <= 4;
@@ -125,6 +173,17 @@
     return JSON.parse(JSON.stringify(value));
   }
 
+  const arcadeKinds = new Set(['quiz', 'rapid', 'match', 'flash']);
+
+  function mergeArcadeHistory(first = [], second = []) {
+    const records = [...(Array.isArray(first) ? first : []), ...(Array.isArray(second) ? second : [])]
+      .filter((entry) => entry && typeof entry.id === 'string' && typeof entry.pathId === 'string' &&
+        arcadeKinds.has(entry.kind) && Number.isInteger(entry.correct) && entry.correct >= 0 &&
+        entry.correct <= 5 && entry.xp === entry.correct * 10 && Number.isFinite(entry.at))
+      .sort((a, b) => b.at - a.at);
+    return [...new Map(records.reverse().map((entry) => [entry.id, entry])).values()].reverse().slice(0, 60);
+  }
+
   function normalizeState(candidate) {
     if (!candidate || !Array.isArray(candidate.materials)) throw new Error('Saved workspace data is not valid.');
     const materials = candidate.materials.filter((material) =>
@@ -133,6 +192,7 @@
     );
     return {
       materials,
+      arcadeHistory: mergeArcadeHistory(candidate.arcadeHistory),
       streak: Number.isInteger(candidate.streak) && candidate.streak >= 0 ? candidate.streak : 0,
       lastActive: typeof candidate.lastActive === 'string' ? candidate.lastActive : ''
     };
@@ -141,7 +201,7 @@
   async function loadState() {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
-      state = saved ? normalizeState(JSON.parse(saved)) : clone(seed);
+      state = saved ? await originalSources.hydrate(normalizeState(JSON.parse(saved)), STORAGE_KEY) : clone(seed);
     } catch {
       state = clone(seed);
     }
@@ -165,6 +225,7 @@
     }
     const recent = remote.lastActive > local.lastActive ? remote : local;
     return { materials: [...materials.values()].sort((a, b) => (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0)),
+      arcadeHistory: mergeArcadeHistory(remote.arcadeHistory, local.arcadeHistory),
       lastActive: recent.lastActive, streak: remote.lastActive === local.lastActive ? Math.max(remote.streak, local.streak) : recent.streak };
   }
 
@@ -179,41 +240,46 @@
     const uid = authenticatedUid;
     const serialized = JSON.stringify(snapshot);
     const key = uid ? syncKey(uid) : STORAGE_KEY;
-    try {
-      localStorage.setItem(key, serialized);
+    const localTask = localSaving.then(async () => {
+      const packed = await originalSources.packLocal(snapshot, key);
+      localStorage.setItem(key, JSON.stringify(packed));
       if (uid) localStorage.setItem(key + '-pending', '1');
-    } catch {
+    }).catch(() => {
       showToast('Browser storage is full. Keep this tab open until changes sync.', true);
-    }
-    if (!uid || !firebaseDb || !cloudReady) return Promise.resolve();
+    });
+    localSaving = localTask;
+    if (!uid || !firebaseDb || !cloudReady) return localTask;
     setCloudSync('Syncing progress');
     saving = saving.then(async () => {
+      await localTask;
       if (firebaseAuth.currentUser?.uid !== uid) return;
+      const packed = await originalSources.packCloud(snapshot);
       const ref = firebaseDb.doc('users/' + uid + '/workspace/knowledge');
       const merged = await firebaseDb.runTransaction(async (transaction) => {
         const document = await transaction.get(ref);
-        const data = document.exists ? mergeWorkspace(normalizeState(document.data()), snapshot) : snapshot;
-        if (data.materials.length > 20 || new TextEncoder().encode(JSON.stringify(data)).length > 850000) {
+        const data = document.exists ? mergeWorkspace(normalizeState(document.data()), packed) : packed;
+        if (data.materials.length > 20 || utf8.encode(JSON.stringify(data)).length > 850000) {
           throw new Error('This workspace exceeds the cloud storage limit.');
         }
         transaction.set(ref, data);
         return data;
       });
-      if (authenticatedUid !== uid) return;
-      const unchanged = JSON.stringify(state) === serialized;
+      if (authenticatedUid !== uid || JSON.stringify(state) !== serialized) return;
+      const hydrated = await originalSources.hydrate(merged, key);
+      const local = await originalSources.packLocal(hydrated, key);
+      if (authenticatedUid !== uid || JSON.stringify(state) !== serialized) return;
       try {
-        if (unchanged && localStorage.getItem(key) === serialized) {
-          localStorage.setItem(key, JSON.stringify(merged));
-          localStorage.removeItem(key + '-pending');
-        }
+        localStorage.setItem(key, JSON.stringify(local));
+        localStorage.removeItem(key + '-pending');
       } catch (error) {
         console.warn('Unable to update browser sync cache', error.name);
       }
-      if (unchanged && JSON.stringify(merged) !== serialized) {
-        state = merged;
+      if (JSON.stringify(hydrated) !== serialized) {
+        state = hydrated;
         render();
       }
-      if (unchanged) setCloudSync('Progress synced');
+      const localSource = merged.materials.some((material) => material.sourceStored && !material.sourceArchive);
+      setCloudSync(localSource ? 'Progress synced; some sources on device' : 'Progress synced');
     }).catch((error) => {
       if (authenticatedUid !== uid) return;
       setCloudSync('Cloud sync failed; saved on this device');
@@ -296,6 +362,8 @@
     renderGraph();
     renderPractice();
     renderInsights();
+    if ($('#arcade-view').classList.contains('active-view')) arcade.refresh();
+    if ($('#copilot-view').classList.contains('active-view')) copilot.refresh();
   }
 
   function materialCard(material) {
@@ -305,7 +373,7 @@
     const measured = scoreFor(material);
     const score = measured === null ? 'Ready to practice' : measured + '% mastery';
     return `<article class="knowledge-card">
-      <div class="knowledge-card-top"><div class="knowledge-type"><span class="type-icon">✳</span>${escapeHtml(material.sourceType || 'Learning path')}</div><span class="status-pill">${measured === null ? '' : '<i class="mini-ring" aria-hidden="true" style="--mastery:' + measured + '%"></i>'}${escapeHtml(score)}</span></div>
+      <div class="knowledge-card-top"><div class="knowledge-type"><span class="type-icon"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-spark"></use></svg></span>${escapeHtml(material.sourceType || 'Learning path')}</div><span class="status-pill">${measured === null ? '' : '<i class="mini-ring" aria-hidden="true" style="--mastery:' + measured + '%"></i>'}${escapeHtml(score)}</span></div>
       <h3 class="knowledge-title">${escapeHtml(material.title)}</h3>
       <p class="knowledge-summary">${escapeHtml(material.summary || material.source.slice(0, 180))}</p>
       <div class="concept-chips">${concepts}</div>
@@ -315,13 +383,14 @@
     </article>`;
   }
 
-  function renderGraph() {
-    const container = $('#knowledge-graph');
+  function renderGraph(container = $('#knowledge-graph'), material = null) {
     if (!window.cytoscape) {
       container.innerHTML = '<div class="graph-fallback">Connect concepts as you learn.</div>';
       return;
     }
-    const concepts = allConcepts().slice(0, 18);
+    const concepts = material ? material.concepts.map((name) => ({
+      name, score: (material.conceptInsights?.find((item) => item.concept === name)?.score ?? -1) * 25
+    })) : allConcepts().slice(0, 18);
     const nodes = concepts.map((concept, index) => ({
       position: {
         x: Math.floor(index / 2) * 83 + (index % 2) * 20,
@@ -330,8 +399,8 @@
       data: { id: `c${index}`, label: concept.name, score: concept.score }
     }));
     const edges = [];
-    for (const material of state.materials) {
-      for (const link of material.relationships || []) {
+    for (const entry of material ? [material] : state.materials) {
+      for (const link of entry.relationships || []) {
         const from = concepts.findIndex((concept) => concept.name.toLowerCase() === link.from.toLowerCase());
         const to = concepts.findIndex((concept) => concept.name.toLowerCase() === link.to.toLowerCase());
         if (from !== -1 && to !== -1 && from !== to) {
@@ -339,12 +408,13 @@
         }
       }
     }
-    if (cytoscapeInstance) cytoscapeInstance.destroy();
+    if (material) documentGraphInstance?.destroy();
+    else cytoscapeInstance?.destroy();
     container.innerHTML = '';
-    cytoscapeInstance = window.cytoscape({
+    const graph = window.cytoscape({
       container,
       elements: nodes.concat(edges),
-      layout: { name: 'preset', fit: true, padding: 34 },
+      layout: { name: material && concepts.length > 24 ? 'grid' : 'preset', fit: true, padding: 34 },
       minZoom: 0.3,
       maxZoom: 2,
       style: [
@@ -361,18 +431,19 @@
         { selector: ':selected', style: { 'overlay-color': '#22d3ee', 'overlay-opacity': 0.18 } }
       ]
     });
-    cytoscapeInstance.on('tap', 'node, edge', (event) => showToast(event.target.data('label'), false));
-    if ($('#home-view').classList.contains('active-view')) {
-      requestAnimationFrame(() => {
-        cytoscapeInstance?.resize();
-        cytoscapeInstance?.fit(undefined, 36);
-      });
-    }
+    if (material) documentGraphInstance = graph;
+    else cytoscapeInstance = graph;
+    graph.on('tap', 'node, edge', (event) => showToast(event.target.data('label'), false));
+    requestAnimationFrame(() => {
+      if (!graph.destroyed() && container.clientWidth) { graph.resize(); graph.fit(undefined, 30); }
+    });
 
   }
 
   function renderPractice() {
     stopVoice();
+    documentGraphInstance?.destroy();
+    documentGraphInstance = null;
     const container = $('#practice-content');
     const material = getMaterial(selectedId) || state.materials[0];
     if (!material) {
@@ -383,15 +454,16 @@
     const cards = prompts(material);
     const current = stages[selectedStage];
     const { level, language } = preferencesFor(material);
-    const languageNote = language === 'en' ? '' : material.mode === 'local'
-      ? '<p class="language-note">Guided content is shown as available. AI translation is currently unavailable.</p>'
+    const copy = labelsFor(language);
+    const languageNote = language === 'en' ? '' : material.contentLanguage !== language
+      ? '<p class="language-note">Use Update path to regenerate previously saved content in ' + languages[language].label + '.</p>'
       : '<p class="language-note">AI learning content in ' + languages[language].label + '. Source excerpts remain in their original wording.</p>';
     const reviewCards = cards.filter((card) => isDue(material, card))
       .sort((a, b) => (material.reviews?.[a.key]?.score ?? 50) - (material.reviews?.[b.key]?.score ?? 50));
     const linkList = (material.relationships || []).map((link) =>
       '<li>' + escapeHtml(link.from + ' · ' + link.label + ' · ' + link.to) + '</li>').join('');
     const stagesHtml = stages.map((stage, index) => '<button class="journey-step small-action ' + (index === selectedStage ? 'primary-action' : '') +
-      '" type="button" data-action="stage" data-index="' + index + '" aria-pressed="' + (index === selectedStage) + '"><span class="journey-index" aria-hidden="true">' + (index + 1) + '</span><span>' + stage + '</span></button>').join('');
+      '" type="button" data-action="stage" data-index="' + index + '" aria-pressed="' + (index === selectedStage) + '"><span class="journey-index" aria-hidden="true">' + (index + 1) + '</span><span>' + copy.stages[index] + '</span></button>').join('');
     const options = state.materials.map((item) => '<option value="' + escapeHtml(item.id) + '"' + (item.id === selectedId ? ' selected' : '') + '>' + escapeHtml(item.title) + '</option>').join('');
     const practice = {
       Connect: cards.filter((card) => card.type === 'Connect'),
@@ -402,43 +474,63 @@
     }[current] || [];
     let detail = '';
     if (current === 'Understand' && !practice.length) detail = '<p>' + escapeHtml(material.summary || material.source.slice(0, 500)) + '</p>';
-    if (current === 'Explain') detail = '<p>Teach the idea to a beginner in your own words. Explain how it works and give an example.</p>';
+    if (current === 'Explain') detail = '<p>' + copy.teach + '</p>';
     if (current === 'Discover') {
       detail = '<p>' + escapeHtml(material.summary || material.source.slice(0, 500)) + '</p>' +
-        '<button type="button" class="small-action" data-action="read-summary">Read explanation aloud</button>' +
-        (material.goal ? '<p><strong>Your goal</strong> ' + escapeHtml(material.goal) + '</p>' : '') +
-        '<details><summary>Read the source</summary><p class="source-reading">' + escapeHtml(material.source) + '</p></details>';
+        '<button type="button" class="small-action" data-action="read-summary">' + copy.read + '</button>' +
+        (material.goal ? '<p><strong>' + copy.goal + '</strong> ' + escapeHtml(material.goal) + '</p>' : '') +
+        (material.sourceUnavailable ? '<p class="language-note">The full source is available on the device where it was uploaded. Saved excerpts and reviews are still available here.</p>' :
+          '<details><summary>' + copy.source + '</summary><p class="source-reading">' + escapeHtml(material.source) + '</p></details>');
+    }
+    if (current === 'Discover' && material.importDetails?.warnings?.length) {
+      detail += '<details><summary>Scan warnings</summary><ul>' + material.importDetails.warnings.map((warning) =>
+        '<li>' + escapeHtml(warning) + '</li>').join('') + '</ul></details>';
     }
     if (current === 'Discover' && material.sourceQuotes?.length) {
-      detail += '<h3>Source excerpts</h3>' + material.sourceQuotes.map((quote) =>
+      detail += '<h3>' + copy.excerpts + '</h3>' + material.sourceQuotes.map((quote) =>
         '<blockquote>' + escapeHtml(quote) + '</blockquote>').join('');
     }
     if (current === 'Connect') {
       detail = '<p>' + escapeHtml((material.concepts || []).join(' · ')) + '</p>' +
-        (linkList ? '<ul>' + linkList + '</ul>' : '<p>Use the source to explain how two of these ideas relate.</p>');
+        (linkList ? '<ul>' + linkList + '</ul>' : '<p>' + copy.connect + '</p>');
     }
-    if (current === 'Retain') detail = '<p>' + (reviewCards.length ? reviewCards.length + ' due. Start with the first prompt.' : 'You’re caught up. Review dates are shown under Improve.') + '</p>';
+    if (current === 'Connect' && material.document) {
+      detail += '<div id="document-graph" class="knowledge-graph" role="img" aria-label="Unified document knowledge graph"></div>' +
+        '<details><summary>Concepts and source references</summary>' + (material.conceptReferences || []).map((item) =>
+          '<details><summary>' + escapeHtml(item.name) + ' (' + item.references.length + ')</summary>' +
+          item.references.map((ref) => '<blockquote>Section ' + ref.section +
+            (ref.firstPage ? ' (page ' + ref.firstPage + (ref.lastPage > ref.firstPage ? '–' + ref.lastPage : '') + ')' : '') +
+            ': ' + escapeHtml(ref.quote) + '</blockquote>').join('') + '</details>'
+        ).join('') + '</details>';
+    }
+    if (current === 'Retain') detail = '<p>' + (reviewCards.length ? reviewCards.length + ' ' + copy.due : copy.caughtUp) + '</p>';
     if (current === 'Improve') {
-      detail = '<button class="small-action" data-action="open-insights">Open learning insights</button>' + cards.map((card) => {
+      detail = '<button class="small-action" data-action="open-insights">' + copy.insights + '</button>' + cards.map((card) => {
         const item = material.reviews?.[card.key];
-        const date = item ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(item.due)) : '';
-        return '<section class="practice-item"><h3>' + escapeHtml(card.question) + '</h3><p>' +
-          escapeHtml(item ? item.nextStep + ' · Review ' + date : 'Try this prompt to get a next step and review date.') + '</p>' +
-          (item ? misconceptionMarkup(item.misconceptions) : '') +
-          (item ? '<p>' + escapeHtml(item.history.map((entry) => Number.isFinite(entry.score) ? entry.score + '%' : 'Self-check').join(' · ')) + '</p>' : '') + '</section>';
+        if (!item) return '<section class="practice-item"><h3>' + escapeHtml(card.question) + '</h3><p>' + copy.unreviewed + '</p></section>';
+        const date = new Intl.DateTimeFormat(languages[language].locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(item.due));
+        const originalLanguage = item.contentLanguage || item.history?.at(-1)?.language || 'en';
+        const feedback = '<p>' + escapeHtml(item.nextStep) + '</p>' + misconceptionMarkup(item.misconceptions, labelsFor(originalLanguage));
+        const displayedFeedback = originalLanguage === language ? feedback :
+          '<details><summary>' + copy.history + '</summary>' + feedback + '</details>';
+        return '<section class="practice-item"><h3>' + escapeHtml(card.question) + '</h3><p>' + copy.review + ' ' +
+          escapeHtml(date) + '</p>' + displayedFeedback + '<p>' +
+          escapeHtml(item.history.map((entry) => Number.isFinite(entry.score) ? entry.score + '%' : copy.self).join(' / ')) + '</p></section>';
       }).join('');
     }
     container.innerHTML = '<section class="practice-welcome"><div class="practice-settings"><label for="path-select">Learning path</label><select id="path-select" class="text-input">' + options +
       '</select>' + pathPreferences(level, language) + languageNote + '</div><nav class="cycle-nav" aria-label="Learning journey">' + stagesHtml + '</nav>' +
-      '<div class="stage-copy"><div class="eyebrow">Stage ' + (selectedStage + 1) + ' of ' + stages.length + '</div><h2>' + current + '</h2>' +
+      '<div class="stage-copy" lang="' + language + '"><div class="eyebrow">' + copy.stage + ' ' + (selectedStage + 1) + ' ' + copy.of + ' ' + stages.length + '</div><h2>' + copy.stages[selectedStage] + '</h2>' +
       detail + '</div></section>' + practice.map((card) => practiceCard(card, language)).join('');
+    const documentGraph = $('#document-graph');
+    if (documentGraph) renderGraph(documentGraph, material);
   }
 
-  function misconceptionMarkup(misconceptions) {
+  function misconceptionMarkup(misconceptions, copy = stageLocales.en) {
     if (!misconceptions?.length) return '';
-    return '<div class="misconceptions"><strong>Misconceptions to revisit</strong>' +
-      misconceptions.map((item) => '<p><strong>Your claim</strong> ' + escapeHtml(item.claim) +
-        '</p><p><strong>Correction</strong> ' + escapeHtml(item.correction) +
+    return '<div class="misconceptions"><strong>' + copy.misconceptions + '</strong>' +
+      misconceptions.map((item) => '<p><strong>' + copy.claim + '</strong> ' + escapeHtml(item.claim) +
+        '</p><p><strong>' + copy.correction + '</strong> ' + escapeHtml(item.correction) +
         '</p><blockquote>' + escapeHtml(item.evidence) + '</blockquote>').join('') + '</div>';
   }
 
@@ -455,19 +547,40 @@
   }
 
   function practiceCard(card, language) {
+    const copy = labelsFor(language);
     const voice = ['Explain', 'Apply'].includes(card.type)
       ? '<button class="small-action" type="button" data-action="mic" aria-pressed="false">Start microphone</button><button class="small-action" type="button" data-action="upload-audio">Upload audio</button><input class="audio-input" type="file" accept="audio/*,.webm,.mp4,.m4a,.mpga" hidden><span class="voice-status" role="status"></span>'
       : '';
     const voiceEnabled = Boolean(voice);
-    return '<article class="practice-item"><div class="practice-item-head">' + escapeHtml(card.type || 'Recall') + '</div><h3>' + escapeHtml(card.question) + '</h3>' +
+    return '<article class="practice-item"><div class="practice-item-head">' + (card.type === 'Recall' ? copy.recall : copy.stages[stages.indexOf(card.type)] || copy.recall) + '</div><h3 lang="' + language + '">' + escapeHtml(card.question) + '</h3>' +
       '<div class="answer-composer">' + (voiceEnabled ? '<div class="voice-toolbar">' + voice + '</div>' : '') +
-      '<label class="answer-label">Your answer<textarea class="answer-input" lang="' + language +
-      '" maxlength="2000" placeholder="' + (voiceEnabled ? 'Type your answer or edit the transcript here' : 'Write your answer from memory') +
+      '<label class="answer-label">' + copy.answer + '<textarea class="answer-input" lang="' + language +
+      '" maxlength="2000" placeholder="' + (voiceEnabled ? copy.voicePlaceholder : copy.placeholder) +
       '"></textarea></label></div><div class="reveal-row"><button class="small-action primary-action" data-action="assess" data-index="' + escapeHtml(card.key) +
       '">Check my answer</button></div><div class="answer-slot" aria-live="polite"></div></article>';
   }
 
+  const arcade = window.createKnowledgeArcade({
+    root: $('#arcade-content'), escapeHtml,
+    getContext: () => ({ materials: state?.materials || [], selectedId, history: state?.arcadeHistory || [],
+      owner: authenticatedUid, preferences: preferencesFor, add: openAddDialog }),
+    save(owner, record) {
+      if (owner !== authenticatedUid || !canEditWorkspace()) return false;
+      state.arcadeHistory = mergeArcadeHistory(state.arcadeHistory, [record]);
+      void saveState();
+      return true;
+    }
+  });
+
+  const copilot = window.createDnaCopilot({
+    root: $('#copilot-view'),
+    context: () => ({ materials: state?.materials || [], selectedId, preferences: preferencesFor })
+  });
+
   function switchView(name) {
+    if (name === 'copilot') copilot.refresh();
+    if (name === 'arcade') arcade.open();
+    else arcade.leave();
     if (name !== 'practice') stopVoice();
     document.querySelectorAll('.view').forEach((view) => view.classList.toggle('active-view', view.id === `${name}-view`));
     document.querySelectorAll('.nav-item').forEach((item) => {
@@ -476,8 +589,9 @@
       if (active) item.setAttribute('aria-current', 'page');
       else item.removeAttribute('aria-current');
     });
+    if (name === 'practice' && documentGraphInstance) requestAnimationFrame(() => { documentGraphInstance?.resize(); documentGraphInstance?.fit(); });
     if (name === 'home') requestAnimationFrame(() => { cytoscapeInstance?.resize(); cytoscapeInstance?.fit(undefined, 28); });
-    const labels = { home: 'Overview', library: 'My knowledge', practice: 'Practice room', insights: 'Learning insights' };
+    const labels = { home: 'Overview', library: 'My knowledge', practice: 'Practice room', insights: 'Learning insights', arcade: 'Knowledge Arcade', copilot: 'DNA Copilot' };
     $('#breadcrumb-current').textContent = labels[name] || labels.home;
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
@@ -516,20 +630,97 @@
     };
   }
 
-  async function generateLearningPath(title, source, goal, preferences) {
+  function validateSourceSize(source) {
+    if (utf8.encode(source).length > documentLimits.maxBytes) {
+      throw new Error('Source text exceeds the ' + documentLimits.maxBytes.toLocaleString() + ' UTF-8 byte limit. Split the document and try again.');
+    }
+  }
+
+  async function processDocument(payload, onProgress) {
+    const response = await fetch('/api/documents', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload) });
+    const job = await response.json().catch(() => ({}));
+    if (!response.ok || !job.id) throw new Error(job.error || 'Could not start document processing.');
+    return waitForDocumentJob('/api/documents', job.id, onProgress, 120);
+  }
+
+  async function waitForDocumentJob(route, id, onProgress, minutes) {
+    let failures = 0;
+    const deadline = Date.now() + minutes * 60 * 1000;
+    while (Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      let status;
+      try {
+        status = await fetch(route + '/' + encodeURIComponent(id), { cache: 'no-store', signal: AbortSignal.timeout(10000) });
+      } catch {
+        if (++failures > 5) throw new Error('Could not reconnect to the processing job. The original source is still available.');
+        continue;
+      }
+      const data = await status.json().catch(() => ({}));
+      if (status.status === 429 || status.status >= 500) {
+        if (++failures > 5) throw new Error(data.error || 'Unable to retrieve document progress.');
+        continue;
+      }
+      if (!status.ok) throw new Error(data.error || 'The processing job is unavailable.');
+      failures = 0;
+      onProgress?.(data.message, data.page || data.completed, data.total);
+      if (data.state === 'failed') throw new Error(data.message);
+      if (data.state === 'complete') return data.result;
+    }
+    throw new Error('Document processing exceeded the waiting limit. The original source is still available.');
+  }
+
+  async function generateLearningPath(title, source, goal, preferences, onProgress, pageCount) {
+    validateSourceSize(source);
+    const payload = { title, source, goal, ...preferences, ...(pageCount ? { pageCount } : {}) };
+    if ((pageCount && documentLimits.groqAvailable !== false) || source.length > documentLimits.inlineChars || utf8.encode(source).length > documentLimits.inlineChars) {
+      onProgress?.('Preparing document sections.');
+      return processDocument(payload, onProgress);
+    }
     try {
       const response = await fetch('/api/learn', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title, source, goal, ...preferences })
+        body: JSON.stringify(payload)
       });
       const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(body.error || `Could not build a learning path (${response.status}).`);
+      if (!response.ok) throw new Error(body.error || 'Could not build a learning path.');
       return body;
     } catch (error) {
-      if (error instanceof TypeError) return makeFallbackLearningPath(title, source, goal);
+      if (error instanceof TypeError && preferences.language === 'en') return makeFallbackLearningPath(title, source, goal);
       throw error;
     }
+  }
+
+  function assessmentContext(material, card, answer) {
+    const candidates = (material.conceptReferences || []).flatMap((item) =>
+      item.references.map((ref) => ({ ...ref, concept: item.name })));
+    if (!material.document || !candidates.length) return { source: material.source, concepts: assessedConcepts(material).slice(0, 8) };
+    const words = (value) => new Set(value.toLowerCase().match(/[\\p{L}\\p{M}\\p{N}]{3,}/gu) || []);
+    const query = words(card.question + ' ' + card.answer + ' ' + answer);
+    candidates.forEach((item) => {
+      item.relevance = [...words(item.concept + ' ' + item.quote)].filter((word) => query.has(word)).length;
+    });
+    candidates.sort((a, b) => b.relevance - a.relevance);
+    const concepts = [...new Set(candidates.map((item) => item.concept))].slice(0, 8);
+    const sections = [];
+    const seen = new Set();
+    const budget = 12000;
+    let used = 0;
+    for (const ref of candidates) {
+      if (seen.has(ref.section)) continue;
+      const part = material.source ? material.source.slice(ref.start, ref.end) : ref.quote;
+      if (!part || used + part.length > budget) continue;
+      seen.add(ref.section);
+      sections.push(part);
+      used += part.length + 2;
+      if (sections.length === 4) break;
+    }
+    const source = sections.join('\
+\
+');
+    return { source: source.length >= 30 ? source : (material.sourceQuotes || []).join('\
+'), concepts };
   }
 
   function validateLearningPath(path, title, source, goal, preferences) {
@@ -542,7 +733,7 @@
       sourceType: 'Your material',
       source,
       summary: String(path.summary || '').slice(0, 600),
-      concepts: path.concepts.slice(0, 8).map((concept) => String(concept).slice(0, 70)),
+      concepts: path.concepts.map((concept) => String(concept).slice(0, 70)),
       flashcards: path.flashcards.slice(0, 6).map((card) => ({
         question: String(card.question || '').slice(0, 300),
         answer: String(card.answer || '').slice(0, 900),
@@ -551,8 +742,10 @@
       application: String(path.application || '').slice(0, 600),
       applicationAnswer: String(path.applicationAnswer || '').slice(0, 900),
       relationships: path.relationships || [],
+      ...(path.document ? { document: path.document, conceptReferences: path.conceptReferences || [] } : {}),
       sourceQuotes: path.sourceQuotes || [],
       mode: path.mode || 'local',
+      contentLanguage: path.contentLanguage || 'en',
       goal,
       ...preferences,
       createdAt: new Date().toISOString(),
@@ -568,13 +761,15 @@
     if (!canEditWorkspace()) return;
     const form = event.currentTarget;
     const title = $('#knowledge-title').value.trim();
-    const source = $('#knowledge-source').value.trim();
+    const source = $('#knowledge-source').value;
     const goal = $('#learning-goal').value.trim();
     const preferences = { level: $('#learning-level').value, language: $('#learning-language').value };
     const error = $('#form-error');
+    const progress = $('#document-progress');
+    progress.textContent = '';
     const button = $('#generate-button');
     error.textContent = '';
-    if (source.length < 30) {
+    if (source.trim().length < 30) {
       error.textContent = 'Add at least 30 characters so there is enough context to build a learning path.';
       return;
     }
@@ -582,11 +777,16 @@
     button.textContent = 'Building your learning path…';
     try {
       const version = sessionVersion;
-      const path = await generateLearningPath(title, source, goal, preferences);
+      const importData = extractedImport && source.split(String.fromCharCode(12)).length === extractedImport.pages ? extractedImport : null;
+      const path = await generateLearningPath(title, source, goal, preferences,
+        (message) => { progress.textContent = message; }, importData?.pages);
       reportAiResult(path.mode);
       if (version !== sessionVersion) throw new Error('The active account changed. Submit the material again.');
       const material = validateLearningPath(path, title, source, goal, preferences);
+      if (importData) material.importDetails = importData;
       if (!material.flashcards.length) throw new Error('No usable practice prompts were generated. Please try different source material.');
+      await originalSources.remember(authenticatedUid ? syncKey(authenticatedUid) : STORAGE_KEY, material);
+      if (version !== sessionVersion) throw new Error('The active account changed. Submit the material again.');
       state.materials.unshift(material);
       insightPath = material.id;
       insightConcept = '';
@@ -597,7 +797,9 @@
       void saveState();
       render();
       form.reset();
-      $('#file-name').textContent = 'Upload a text-based PDF';
+      extractedImport = null;
+      progress.textContent = '';
+      $('#file-name').textContent = 'Supports scanned pages and images';
       $('#add-dialog').close();
       switchView('practice');
       showToast((providerNames[material.mode] || 'Guided') + ' learning path ready.', false);
@@ -611,16 +813,24 @@
   }
 
   async function extractPdf(file) {
-    if (file.size > 15 * 1024 * 1024) throw new Error('Please choose a PDF smaller than 15 MB.');
+    if (file.size > documentLimits.pdfBytes) throw new Error('Document exceeds the ' + documentLimits.pdfBytes / (1024 * 1024) + ' MB limit.');
+    const progress = $('#document-progress');
     const form = new FormData();
+    const language = $('#ocr-language').value || $('#learning-language').value;
     form.append('pdf', file);
-    const response = await fetch('/api/pdf', { method: 'POST', body: form });
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.error || 'Unable to extract this PDF.');
+    form.append('language', language);
+    progress.textContent = 'Uploading document…';
+    const response = await fetch('/api/pdf/jobs', { method: 'POST', body: form, signal: AbortSignal.timeout(90000) });
+    const job = await response.json().catch(() => ({}));
+    if (!response.ok || !job.id) throw new Error(job.error || 'Could not start document extraction.');
+    const result = await waitForDocumentJob('/api/pdf/jobs', job.id, (message) => { progress.textContent = message; }, 16);
     $('#knowledge-source').value = result.source;
-    if (!$('#knowledge-title').value.trim()) $('#knowledge-title').value = file.name.replace(/\.pdf$/i, '').slice(0, 100);
+    if (!$('#knowledge-title').value.trim()) $('#knowledge-title').value = file.name.replace(/\.[^.]+$/u, '').slice(0, 100);
+    extractedImport = { pages: result.pages, ocrPages: result.ocrPages, unreadablePages: result.unreadablePages, warnings: result.warnings };
+    const recap = 'Read ' + result.pages + ' page' + (result.pages === 1 ? '' : 's') + ' · OCR on ' + result.ocrPages + '.';
     $('#file-name').textContent = file.name + ' · text extracted';
-    showToast('Review the extracted text before building your learning path.', false);
+    progress.textContent = recap + (result.warnings.length ? ' ' + result.warnings.join(' ') : ' Review the extracted text before continuing.');
+    showToast(result.warnings.length ? 'Extraction completed with pages to review.' : 'Text extracted. Ready to build your learning path.', false);
   }
 
   function getMaterial(id) {
@@ -667,7 +877,7 @@
     if (action === 'read-reference') return readAloud($('.answer-panel', button.closest('.practice-item'))?.querySelector('[data-reference]')?.textContent, prefs.language);
     if (action === 'read-feedback') {
       const feedback = pending.get(button.closest('.practice-item'));
-      return readAloud(feedback?.feedbackSpeech || feedback?.nextStep, feedback?.provider ? prefs.language : 'en');
+      return readAloud(feedback?.feedbackSpeech || feedback?.nextStep, feedback?.contentLanguage || prefs.language);
     }
     const card = prompts(material).find((item) => item.key === index);
     if (!card) return;
@@ -675,6 +885,7 @@
     const slot = $('.answer-slot', article);
     const editor = $('.answer-input', article);
     if (action === 'assess') {
+      const copy = labelsFor(prefs.language);
       if (!canEditWorkspace()) return;
       if (voiceSession) return showToast('Finish recording or transcription before checking your answer.', true);
       const answer = editor.value.trim();
@@ -689,13 +900,14 @@
       button.dataset.loading = 'true';
       slot.textContent = 'Checking your response…';
       const version = sessionVersion;
+      const context = assessmentContext(material, card, answer);
       let result;
       try {
         const response = await fetch('/api/assess', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ question: card.question, reference: card.answer, source: material.source, answer,
+          body: JSON.stringify({ question: card.question, reference: card.answer, source: context.source, answer,
             stage: ['Connect', 'Explain', 'Apply'].includes(card.type) ? card.type : 'Recall', goal: material.goal || '',
-            ...prefs, concepts: assessedConcepts(material).slice(0, 8), previousClaims: unresolvedClaims(material).slice(0, 4) })
+            ...prefs, concepts: context.concepts, previousClaims: unresolvedClaims(material).slice(0, 4) })
         });
         result = await response.json();
         if (!response.ok) throw new Error(result.error);
@@ -714,19 +926,19 @@
         Number.isInteger(result.reasoning) && result.reasoning >= 0 && result.reasoning <= 4
         ? Math.round(100 * (result.accuracy + result.reasoning) / 8) : null;
       pending.set(article, { score, provider: provider || null, nextStep: result.nextStep,
-        sourceEvidence: result.sourceEvidence || '', misconceptions: result.misconceptions || [],
+        contentLanguage: result.contentLanguage || prefs.language, sourceEvidence: result.sourceEvidence || '', misconceptions: result.misconceptions || [],
         strength: result.strength || '', gap: result.gap || '', durationMs,
         conceptResults: result.conceptResults || [], resolvedClaims: result.resolvedClaims || [],
         feedbackSpeech: [result.strength, result.gap, result.nextStep].filter(Boolean).join(' ') });
-      slot.innerHTML = '<div class="answer-panel"><strong>Reference answer</strong><p data-reference>' + escapeHtml(card.answer) + '</p>' +
-        (score === null ? '<strong>Guided self-check</strong><p>Save your confidence to schedule a review.</p>' :
+      slot.innerHTML = '<div class="answer-panel" lang="' + prefs.language + '"><strong>' + copy.reference + '</strong><p data-reference>' + escapeHtml(card.answer) + '</p>' +
+        (score === null ? '<strong>' + copy.self + '</strong><p>' + copy.save + '</p>' :
           '<strong>' + provider + ' rubric &middot; ' + score + '%</strong><p>Accuracy ' + result.accuracy +
-          '/4 &middot; Reasoning ' + result.reasoning + '/4</p><p><strong>Strength</strong> ' + escapeHtml(result.strength) +
-          '</p><p><strong>Gap</strong> ' + escapeHtml(result.gap) + '</p><p><strong>Source evidence</strong> ' +
-          escapeHtml(result.sourceEvidence) + '</p>' + misconceptionMarkup(result.misconceptions)) +
-        '<p><strong>Next step</strong> ' + escapeHtml(result.nextStep) + '</p><div class="rating-row">' +
-        '<button class="small-action" data-action="read-reference">Read explanation aloud</button>' +
-        '<button class="small-action" data-action="read-feedback">Read feedback aloud</button></div></div><div class="rating-row" aria-label="Save review and confidence">' +
+          '/4 &middot; Reasoning ' + result.reasoning + '/4</p><p><strong>' + copy.strength + '</strong> ' + escapeHtml(result.strength) +
+          '</p><p><strong>' + copy.gap + '</strong> ' + escapeHtml(result.gap) + '</p><p><strong>' + copy.evidence + '</strong> ' +
+          escapeHtml(result.sourceEvidence) + '</p>' + misconceptionMarkup(result.misconceptions, copy)) +
+        '<p><strong>' + copy.next + '</strong> ' + escapeHtml(result.nextStep) + '</p><div class="rating-row">' +
+        '<button class="small-action" data-action="read-reference">' + copy.read + '</button>' +
+        '<button class="small-action" data-action="read-feedback">' + copy.feedback + '</button></div></div><div class="rating-row" aria-label="Save review and confidence">' +
         ['Needs work', 'Partly there', 'I can explain it'].map((label, rating) =>
           '<button class="rating-button" data-action="rate" data-index="' + index + '" data-rating="' + rating + '">' + label + '</button>').join('') + '</div>';
       if (score === null) {
@@ -939,18 +1151,15 @@
     const material = getMaterial(selectedId);
     if (!material) return;
     const prefs = { level: form.elements.level.value, language: form.elements.language.value };
-    const prior = preferencesFor(material);
     const indicator = $('[role="status"]', form);
-    if (prior.level === prefs.level && prior.language === prefs.language && material.mode !== 'local') {
-      indicator.textContent = 'This path already uses these preferences.';
-      return;
-    }
     const button = $('button', form);
     button.disabled = true;
     indicator.textContent = 'Adapting this path…';
     const version = sessionVersion;
     try {
-      const path = await generateLearningPath(material.title, material.source, material.goal || '', prefs);
+      if (material.sourceUnavailable) throw new Error('Open this path on the device where the full source is stored to regenerate it.');
+      const path = await generateLearningPath(material.title, material.source, material.goal || '', prefs,
+        (message) => { indicator.textContent = message; }, material.importDetails?.pages);
       if (version !== sessionVersion || !form.isConnected) return;
       reportAiResult(path.mode);
       if (path.mode === 'local') throw new Error('AI is unavailable. Your current path and progress are still saved.');
@@ -964,7 +1173,8 @@
       material.assessmentConcepts ||= [...(material.concepts || [])];
       Object.assign(material, prefs, { updatedAt: Date.now(), flashcards, summary: adapted.summary, concepts: adapted.concepts,
         relationships: adapted.relationships, sourceQuotes: adapted.sourceQuotes, application: adapted.application,
-        applicationAnswer: adapted.applicationAnswer, mode: adapted.mode });
+        applicationAnswer: adapted.applicationAnswer, mode: adapted.mode, contentLanguage: adapted.contentLanguage,
+        ...(adapted.document ? { document: adapted.document, conceptReferences: adapted.conceptReferences } : {}) });
       void saveState();
       render();
       showToast('Learning path updated. Saved assessments are preserved.', false);
@@ -1150,12 +1360,21 @@
     $('#pdf-input').addEventListener('change', async (event) => {
       const file = event.target.files && event.target.files[0];
       if (!file) return;
+      const generate = $('#generate-button');
+      const choose = $('#choose-pdf');
+      if (generate.disabled) { event.target.value = ''; return; }
+      generate.disabled = true;
+      choose.disabled = true;
+      $('#form-error').textContent = '';
       try {
         await extractPdf(file);
       } catch (error) {
+        $('#document-progress').textContent = '';
         $('#form-error').textContent = error.message;
         showToast(error.message, true);
       } finally {
+        generate.disabled = false;
+        choose.disabled = false;
         event.target.value = '';
       }
     });
@@ -1224,6 +1443,11 @@
       const response = await fetch('/api/config');
       if (!response.ok) throw new Error(`Configuration request failed (${response.status}).`);
       const config = await response.json();
+      if (config.documents) {
+        documentLimits = config.documents;
+        $('#document-limit-hint').textContent = 'Text limit: ' + documentLimits.maxBytes.toLocaleString() +
+          ' UTF-8 bytes. PDF: up to ' + documentLimits.pdfPages + ' pages or ' + documentLimits.pdfBytes / (1024 * 1024) + ' MB.';
+      }
       if (!config.firebase?.apiKey || !config.firebase?.authDomain || !config.firebase?.projectId || !config.firebase?.appId || !window.firebase) return;
       window.firebase.initializeApp(config.firebase);
       firebaseAuth = window.firebase.auth();
@@ -1232,6 +1456,9 @@
         if (!user && !authenticatedUid) return;
         const version = ++sessionVersion;
         authenticatedUid = user?.uid || null;
+        if ($('#copilot-view').classList.contains('active-view')) switchView('home');
+        copilot.reset();
+        if ($('#arcade-view').classList.contains('active-view')) switchView('home');
         cloudLoading = Boolean(user);
         cloudReady = false;
         saving = Promise.resolve();
@@ -1240,11 +1467,12 @@
         let pendingLocal = false;
         try {
           const saved = localStorage.getItem(key);
-          state = saved ? normalizeState(JSON.parse(saved)) : clone(seed);
+          state = saved ? await originalSources.hydrate(normalizeState(JSON.parse(saved)), key) : clone(seed);
           pendingLocal = Boolean(saved && localStorage.getItem(key + '-pending'));
         } catch {
           state = clone(seed);
         }
+        if (version !== sessionVersion) return;
         selectedId = '';
         insightPath = '';
         insightConcept = '';
@@ -1255,9 +1483,10 @@
           const document = await firebaseDb.doc('users/' + user.uid + '/workspace/knowledge').get({ source: 'server' });
           if (version !== sessionVersion) return;
           if (document.exists) {
-            const remote = normalizeState(document.data());
+            const remote = await originalSources.hydrate(normalizeState(document.data()), key);
+            if (version !== sessionVersion) return;
             state = pendingLocal ? mergeWorkspace(remote, state) : remote;
-            try { localStorage.setItem(key, JSON.stringify(state)); } catch {}
+            try { localStorage.setItem(key, JSON.stringify(await originalSources.packLocal(state, key))); } catch {}
           }
           cloudLoading = false;
           cloudReady = true;

@@ -1,0 +1,1 @@
+{"name":"knowledge-dna-ocr","private":true,"version":"1.0.0","dependencies":{"@napi-rs/canvas":"^1.2.1","@tesseract.js-data/eng":"^1.0.0","@tesseract.js-data/hin":"^1.0.0","@tesseract.js-data/kan":"^1.0.0","tesseract.js":"^7.0.0"}}

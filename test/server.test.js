@@ -418,3 +418,81 @@ test('audio transcription supports all three languages and rejects unsupported i
   assert.deepEqual(languages, ['en', 'kn', 'hi']);
 });
 
+
+
+test('localized path repairs mixed-language answers and graph labels without rewriting source quotes', async (t) => {
+  const source = 'A thermostat turns the heater off when the target temperature is reached.';
+  const base = {
+    summary: 'The thermostat keeps temperature stable.',
+    concepts: ['Thermostat', 'Heater'],
+    relationships: [{ from: 'Thermostat', to: 'Heater', label: 'controls' }],
+    sourceQuotes: [source],
+    flashcards: ['Recall', 'Connect', 'Explain'].map(type => ({ type, question: 'How does it work?', answer: 'It switches the heater off.' })),
+    application: 'What should happen at the target?', applicationAnswer: 'Turn off the heater.'
+  };
+  const calls = [];
+  const baseUrl = await startTestServer(t, {
+    env: { GROQ_API_KEY: 'test-only' },
+    groqFetch: async (url, options) => {
+      const body = JSON.parse(options.body);
+      const input = JSON.parse(body.messages[1].content);
+      assert.equal(input.language, 'kn');
+      calls.push(input);
+      const result = input.lines ? { lines: input.lines.map(({text}) => ({
+        Thermostat: 'ಥರ್ಮೋಸ್ಟಾಟ್', Heater: 'ಹೀಟರ್', controls: 'ನಿಯಂತ್ರಿಸುತ್ತದೆ'
+      })[text] || 'ತಾಪಮಾನ ನಿಯಂತ್ರಣವನ್ನು ವಿವರಿಸಿ.') } : base;
+      return Response.json({ choices: [{ message: { content: JSON.stringify(result) } }] });
+    }
+  });
+  const response = await fetch(baseUrl + '/api/learn', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title: 'Feedback loops', language: 'kn', source })
+  });
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.contentLanguage, 'kn');
+  assert.deepEqual(result.sourceQuotes, [source]);
+  assert.deepEqual(result.relationships, [{ from: 'ಥರ್ಮೋಸ್ಟಾಟ್', to: 'ಹೀಟರ್', label: 'ನಿಯಂತ್ರಿಸುತ್ತದೆ' }]);
+  for (const field of [result.summary, result.application, result.applicationAnswer,
+    ...result.flashcards.flatMap(card => [card.question, card.answer])]) assert.match(field, /\p{Script=Kannada}/u);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].source, undefined);
+});
+
+
+test('Arcade validates five distinct Groq answer keys and source references', async (t) => {
+  const source = 'The basin collects water that flows toward a shared outlet.';
+  let valid = true;
+  const baseUrl = await startTestServer(t, {
+    env: { GROQ_API_KEY: 'server-only' },
+    groqFetch: async (_url, request) => {
+      const body = JSON.parse(request.body);
+      const input = JSON.parse(body.messages[1].content);
+      assert.equal(input.level, 'expert');
+      assert.equal(input.weak[0], 'Outlet');
+      const items = Array.from({ length: 5 }, (_, i) => ({
+        prompt: 'Practice item ' + i, concept: 'Outlet', answer: 'Outlet',
+        distractors: ['Inlet', 'Lake', valid ? 'Field' : 'outlet'],
+        explanation: 'Water moves to a common outlet.',
+        quote: valid ? source : 'Invented evidence text.',
+        citation: 0
+      }));
+      return Response.json({ choices: [{ message: { content: JSON.stringify({ items }) } }] });
+    }
+  });
+  const play = (excerpts) => fetch(baseUrl + '/api/arcade', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ kind: 'quiz', title: 'Watersheds', level: 'expert', language: 'en',
+      weak: ['Outlet'], excerpts })
+  });
+  assert.equal((await play([{ text: 'short' }])).status, 400);
+  const result = await play([{ text: source, page: 9, section: 2 }]);
+  assert.equal(result.status, 200);
+  const game = await result.json();
+  assert.equal(game.mode, 'groq');
+  assert.equal(game.items.length, 5);
+  assert.equal(game.items[0].page, 9);
+  assert.equal(game.items[0].section, 2);
+  valid = false;
+  assert.equal((await play([{ text: source }])).status, 503);
+});

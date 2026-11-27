@@ -13,8 +13,9 @@
   --cyan:#22d3ee;
   --danger:#fda4af;
   --radius:17px;
-  --heading:Manrope,'DM Sans',sans-serif;
-  font-family:'DM Sans','Nirmala UI',sans-serif;
+  --script-fonts:'Nirmala UI','Noto Sans Kannada','Noto Sans Devanagari',sans-serif;
+  --heading:Manrope,'DM Sans',var(--script-fonts);
+  font-family:'DM Sans',var(--script-fonts);
 }
 
 * {
@@ -199,6 +200,24 @@ p+ p {
   background:#211b3d;
   color:#f2eaff;
   border-color:#513b78;
+}
+
+.icon-definitions {
+  position:absolute;
+  overflow:hidden;
+  pointer-events:none;
+}
+
+.ui-icon {
+  width:1.1em;
+  height:1.1em;
+  flex-shrink:0;
+  vertical-align:middle;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:1.7;
+  stroke-linecap:round;
+  stroke-linejoin:round;
 }
 
 .nav-icon {
@@ -1613,7 +1632,7 @@ select.text-input {
   }
   .main-nav {
     display:grid;
-    grid-template-columns:repeat(4,minmax(0,1fr));
+    grid-template-columns:repeat(3,minmax(0,1fr));
     gap:4px;
   }
   .nav-item {

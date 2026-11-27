@@ -1,0 +1,23 @@
+
+#arcade-content { max-width: 850px; }
+#arcade-path { max-width: 460px; }
+.arcade-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 16px 0; }
+.arcade-tile, .arcade-feedback { background: rgba(139,92,246,.09); border: 1px solid rgba(139,92,246,.38); border-radius: 16px; padding: clamp(13px, 3vw, 23px); margin: 14px 0; overflow-wrap: anywhere; }
+.arcade-tile h3 { margin: 8px 0; }
+.arcade-feedback.correct { border-color: #34d399; }
+.arcade-feedback.incorrect { border-color: #fb7185; }
+.arcade-feedback blockquote { margin: 10px 0; border-inline-start: 2px solid #22d3ee; padding-inline-start: 12px; }
+.arcade-option { border: 1px solid #8b5cf6; color: inherit; background: rgba(139,92,246,.13); white-space: normal; text-align: left; min-height: 44px; overflow-wrap: anywhere; transition: background .16s, border-color .16s; }
+.arcade-option:hover:not(:disabled), .arcade-option[aria-pressed="true"] { background: rgba(34,211,238,.14); border-color: #22d3ee; }
+.arcade-option:disabled { opacity: .45; cursor: default; }
+.arcade-grid > div .arcade-option { display: block; width: 100%; margin-bottom: 8px; }
+.arcade-status, .arcade-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.arcade-status { justify-content: space-between; }
+#arcade-content progress { width: 100%; margin: 12px 0; accent-color: #22d3ee; }
+.arcade-score { font-size: 2rem; color: #22d3ee; font-weight: 800; }
+.arcade-loading { border-inline-start: 3px solid #22d3ee; padding: 12px; animation: arcade-wait 1.5s ease-in-out infinite alternate; }
+@keyframes arcade-wait { to { background: rgba(34,211,238,.12); } }
+@media(prefers-reduced-motion:reduce) { .arcade-loading { animation: none; } .arcade-option { transition: none; } }
+@media(max-width:580px) { .arcade-grid:has(>article), .arcade-grid:has(>.arcade-option) { grid-template-columns: minmax(0,1fr); } }
+
+.arcade-choices { display: flex; flex-wrap: wrap; gap: 8px; }

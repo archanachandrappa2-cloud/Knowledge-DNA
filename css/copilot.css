@@ -1,0 +1,13 @@
+
+#copilot-view { max-width: 940px; }
+.copilot-toolbar { display:flex; gap:12px; align-items:end; flex-wrap:wrap; margin-block:16px; }
+.copilot-toolbar label { flex:1 1 240px; }
+.copilot-log { display:flex; flex-direction:column; gap:12px; min-height:210px; max-height:55vh; overflow:auto; padding:14px; border:1px solid rgba(139,92,246,.4); border-radius:18px; background:rgba(11,17,32,.65); }
+.copilot-bubble { width:fit-content; max-width:min(94%,740px); border-radius:15px; padding:12px 15px; overflow-wrap:anywhere; background:rgba(34,211,238,.09); border:1px solid rgba(34,211,238,.25); }
+.copilot-bubble.user { align-self:flex-end; background:rgba(139,92,246,.19); border-color:rgba(139,92,246,.45); }
+.copilot-bubble p { white-space:pre-wrap; margin:6px 0; }
+.copilot-bubble blockquote { margin:8px 0; padding-inline-start:10px; border-inline-start:2px solid #22d3ee; }
+#copilot-form { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:10px; margin-top:10px; }
+#copilot-form label { display:block; }
+#copilot-question { min-height:72px; resize:vertical; }
+#copilot-status { min-height:1.4em; color:#a5eafa; }
