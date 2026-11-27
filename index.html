@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0B1120">
+  <meta name="description" content="Turn complex documents into knowledge you can understand, remember, and apply.">
+  <title>Knowledge DNA — Read Less. Understand More.</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#" aria-label="Knowledge DNA home">
+        <span class="brand-mark"><span></span><span></span><span></span></span>
+        <span>Knowledge <span class="brand-light">DNA</span></span>
+      </a>
+      <div class="workspace-label">Workspace</div>
+      <nav class="main-nav" aria-label="Main navigation">
+        <button class="nav-item active" data-view="home" aria-current="page"><span class="nav-icon">⌂</span> <span class="nav-label">Overview</span></button>
+        <button class="nav-item" data-view="library"><span class="nav-icon">▤</span> <span class="nav-label">My knowledge</span> <span id="library-count" class="nav-count">0</span></button>
+        <button class="nav-item" data-view="practice"><span class="nav-icon">◷</span> <span class="nav-label">Practice</span></button>
+        <button class="nav-item" data-view="insights" aria-label="Learning insights" title="Learning insights"><span class="nav-icon" aria-hidden="true">&#9638;</span> <span class="nav-label">Insights</span></button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="streak-card">
+          <div class="streak-top"><span class="streak-flame">✦</span><span>YOUR LEARNING STREAK</span></div>
+          <div class="streak-value"><strong id="streak-count">0</strong><span>days</span><span class="streak-spark">↗</span></div>
+        </div>
+        <button class="profile-button" id="auth-button" type="button" aria-label="Account and sync">
+          <span class="avatar">K</span>
+          <span class="profile-copy"><strong id="profile-label">Knowledge learner</strong><small id="sync-label">Local workspace</small></span>
+          <span class="profile-menu">···</span>
+        </button>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <div class="breadcrumb"><span>Workspace</span><span class="crumb-divider">/</span><strong id="breadcrumb-current">Overview</strong></div>
+        <div class="topbar-actions"><span class="today-label" id="today-label"></span><button class="icon-button" id="help-button" aria-label="About Knowledge DNA">?</button></div>
+      </header>
+
+      <section id="home-view" class="view active-view">
+        <section class="welcome-row" aria-labelledby="welcome-title">
+          <div class="hero-copy">
+            <div class="eyebrow" id="welcome-greeting">Welcome to Knowledge DNA</div>
+            <h1 id="welcome-title">Build knowledge<br>that <span class="serif-accent">sticks.</span></h1>
+            <p class="welcome-subtitle">Read Less. Understand More. Retain Longer.</p>
+            <button class="button button-dark" id="add-knowledge-button"><span class="button-plus" aria-hidden="true">+</span> Add knowledge</button>
+          </div>
+          <div class="hero-visual" aria-hidden="true">
+            <div class="hero-orbit orbit-a"></div><div class="hero-orbit orbit-b"></div>
+            <div class="hero-helix"><span class="helix-row" style="--left:50%;--right:50%;--a:50%;--b:50%"><i></i><b></b></span><span class="helix-row" style="--left:33.69609372635354%;--right:33.69609372635354%;--a:66.30390627364646%;--b:33.69609372635354%"><i></i><b></b></span><span class="helix-row" style="--left:20.92790838541589%;--right:20.92790838541589%;--a:79.07209161458411%;--b:20.92790838541589%"><i></i><b></b></span><span class="helix-row" style="--left:14.464396363501379%;--right:14.464396363501379%;--a:85.53560363649862%;--b:14.464396363501379%"><i></i><b></b></span><span class="helix-row" style="--left:15.707257006222562%;--right:15.707257006222562%;--a:84.29274299377744%;--b:15.707257006222562%"><i></i><b></b></span><span class="helix-row" style="--left:24.386959299529593%;--right:24.386959299529593%;--a:75.6130407004704%;--b:24.386959299529593%"><i></i><b></b></span><span class="helix-row" style="--left:38.62119328818606%;--right:38.62119328818606%;--a:61.37880671181394%;--b:38.62119328818606%"><i></i><b></b></span><span class="helix-row" style="--left:44.676925743044535%;--right:44.676925743044535%;--a:44.676925743044535%;--b:55.323074256955465%"><i></i><b></b></span><span class="helix-row" style="--left:29.12942488176526%;--right:29.12942488176526%;--a:29.12942488176526%;--b:70.87057511823474%"><i></i><b></b></span><span class="helix-row" style="--left:18.10798839332232%;--right:18.107988393322316%;--a:18.10798839332232%;--b:81.89201160667768%"><i></i><b></b></span><span class="helix-row" style="--left:14.002762727692371%;--right:14.002762727692371%;--a:14.002762727692371%;--b:85.99723727230763%"><i></i><b></b></span><span class="helix-row" style="--left:17.70402117741287%;--right:17.70402117741287%;--a:17.70402117741287%;--b:82.29597882258713%"><i></i><b></b></span><span class="helix-row" style="--left:28.409096163414425%;--right:28.409096163414432%;--a:28.409096163414425%;--b:71.59090383658557%"><i></i><b></b></span><span class="helix-row" style="--left:43.796448474238%;--right:43.796448474238%;--a:43.796448474238%;--b:56.203551525762%"><i></i><b></b></span><span class="helix-row" style="--left:39.470875792524694%;--right:39.470875792524694%;--a:60.529124207475306%;--b:39.470875792524694%"><i></i><b></b></span><span class="helix-row" style="--left:25.021581982528517%;--right:25.021581982528517%;--a:74.97841801747148%;--b:25.021581982528517%"><i></i><b></b></span><span class="helix-row" style="--left:15.989193420146464%;--right:15.989193420146464%;--a:84.01080657985354%;--b:15.989193420146464%"><i></i><b></b></span><span class="helix-row" style="--left:14.332504812386588%;--right:14.332504812386588%;--a:85.66749518761341%;--b:14.332504812386588%"><i></i><b></b></span></div>
+          </div>
+          <div class="ai-status" id="ai-status" data-state="checking" role="status">Checking AI connection</div>
+        </section>
+
+        <div class="stat-grid" aria-label="Learning progress">
+          <article class="stat-card stat-card-primary" id="mastery-stat">
+            <div class="stat-top"><span>MASTERY</span><span class="mastery-ring" aria-hidden="true"></span></div>
+            <div class="stat-value"><strong id="understanding-score">—</strong><span class="stat-unit">/ 100</span></div>
+            <div class="stat-foot"><span class="score-dot"></span><span id="understanding-caption">Your first learning check is waiting</span></div>
+          </article>
+          <article class="stat-card">
+            <div class="stat-top"><span>KNOWLEDGE MAP</span><span class="stat-icon lilac-icon">⌘</span></div>
+            <div class="stat-value"><strong id="concept-count">0</strong><span class="stat-unit">concepts</span></div>
+            <div class="stat-foot">Concepts across your learning paths</div>
+          </article>
+          <article class="stat-card">
+            <div class="stat-top"><span>READY TO REVIEW</span><span class="stat-icon peach-icon">↻</span></div>
+            <div class="stat-value"><strong id="review-count">0</strong><span class="stat-unit">prompts</span></div>
+            <div class="stat-foot">Prompts due for retrieval practice</div>
+          </article>
+        </div>
+
+        <div class="section-heading">
+          <div><h2>Continue learning</h2></div>
+          <button class="text-button" data-open-view="library">View library</button>
+        </div>
+
+        <div class="content-grid">
+          <section class="path-column">
+            <div id="knowledge-list" class="knowledge-list"></div>
+            <div id="empty-state" class="empty-state">
+              <div class="empty-illustration"><span class="empty-orbit orbit-one"></span><span class="empty-orbit orbit-two"></span><span class="empty-center">✳</span></div>
+              <h3>Your next “aha” starts here.</h3>
+              <p>Bring a document or paste a tricky idea. We’ll turn it into a learning path, then check what truly stuck.</p>
+              <button class="button button-outline" id="empty-add-button">Create your first learning path <span>→</span></button>
+            </div>
+          </section>
+          <aside class="side-column">
+            <section class="map-card">
+              <div class="card-heading"><div><h3>Your knowledge map</h3></div><button class="more-button" id="map-reset" aria-label="Reset knowledge map">↺</button></div>
+              <div id="knowledge-graph" class="knowledge-graph" aria-label="Interactive map of related concepts"></div>
+              <div class="map-legend"><span><i class="legend-dot green"></i> Mastered</span><span><i class="legend-dot yellow"></i> Developing</span><span><i class="legend-dot red"></i> Revisit</span><span><i class="legend-dot gray"></i> Unassessed</span></div>
+            </section>
+
+          </aside>
+        </div>
+      </section>
+
+      <section id="library-view" class="view">
+        <div class="page-heading"><div><h1>My knowledge</h1><p class="welcome-subtitle">Open a learning path or bring in new material.</p></div><button class="button button-dark" id="library-add-button">＋ Add knowledge</button></div>
+        <div id="library-list" class="library-grid"></div>
+        <div id="library-empty" class="empty-state compact-empty"><h3>A good place to begin.</h3><p>Add a document or paste a concept to create your first learning path.</p><button class="button button-outline" id="library-empty-add">Add knowledge <span>→</span></button></div>
+      </section>
+
+      <section id="practice-view" class="view">
+        <div class="page-heading"><div><h1>Practice room</h1><p class="welcome-subtitle">Move through seven stages from first reading to long-term recall.</p></div></div>
+        <div id="practice-content" class="practice-content"></div>
+      </section>
+      <section id="insights-view" class="view">
+        <div class="page-heading"><div><h1>Learning insights</h1><p class="welcome-subtitle">See what you understand and what to review next.</p></div></div>
+        <div id="learning-insights"></div>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="add-dialog" class="modal" aria-labelledby="add-heading">
+    <form method="dialog" class="modal-close-form"><button class="modal-close" aria-label="Close dialog">×</button></form>
+    <h2 id="add-heading">Add knowledge</h2>
+    <p class="modal-intro">Paste your material or upload a PDF, then choose how you want to learn.</p>
+    <form id="knowledge-form">
+      <label class="field-label" for="knowledge-title">Path title</label>
+      <input id="knowledge-title" name="title" autofocus class="text-input" maxlength="100" placeholder="e.g. The feedback loop" required>
+      <label class="field-label" for="knowledge-source">Your material <span class="optional-label">paste text or add a PDF</span></label>
+      <textarea id="knowledge-source" name="source" class="text-input text-area" minlength="30" maxlength="40000" placeholder="Paste an excerpt, notes, or a full text document (at least 30 characters)..." required></textarea>
+      <div class="upload-row"><button class="upload-button" id="choose-pdf" type="button">Choose a PDF</button><input id="pdf-input" type="file" accept="application/pdf,.pdf" hidden><span id="file-name" class="file-hint">Upload a text-based PDF</span></div>
+      <label class="field-label" for="learning-goal">Learning goal <span class="optional-label">Optional</span></label>
+      <input id="learning-goal" name="goal" class="text-input" maxlength="180" placeholder="e.g. Explain the process to a new teammate">
+      <div class="learning-preferences">
+        <label>Learning level<select id="learning-level" class="text-input"><option value="beginner">Beginner</option><option value="intermediate" selected>Intermediate</option><option value="expert">Expert</option></select></label>
+        <label>Learning language<select id="learning-language" class="text-input"><option value="en">English</option><option value="kn">Kannada</option><option value="hi">Hindi</option></select></label>
+      </div>
+      <div id="form-error" class="form-error" role="alert"></div>
+      <button id="generate-button" class="button button-dark modal-submit" type="submit"><span>Build my learning path</span></button>
+      <p class="privacy-note">When AI is enabled, source text and written responses may be sent to Gemini or Groq for path generation and feedback.</p>
+    </form>
+  </dialog>
+
+  <dialog id="auth-dialog" class="modal auth-modal" aria-labelledby="auth-heading">
+    <form method="dialog" class="modal-close-form"><button class="modal-close" aria-label="Close dialog">×</button></form>
+    <div class="auth-emblem" aria-hidden="true"><i></i><b></b></div>
+    <div class="auth-mode" role="group" aria-label="Account mode">
+      <button id="auth-login-tab" type="button" aria-pressed="true">Sign in</button>
+      <button id="auth-register-tab" type="button" aria-pressed="false">Create account</button>
+    </div>
+    <h2 id="auth-heading">Welcome back</h2>
+    <p class="modal-intro" id="auth-intro">Sign in to pick up your saved learning paths.</p>
+    <form id="auth-form">
+      <label class="field-label" for="auth-email">Email</label><input id="auth-email" type="email" autofocus class="text-input" autocomplete="email" required>
+      <label class="field-label" for="auth-password">Password</label><input id="auth-password" type="password" class="text-input" minlength="6" autocomplete="current-password" required>
+      <div id="auth-error" class="form-error" role="alert"></div>
+      <button class="button button-dark modal-submit" id="auth-submit" type="submit">Sign in</button>
+      <button class="button button-outline" id="google-button" type="button">Continue with Google</button>
+    </form>
+  </dialog>
+
+  <dialog id="info-dialog" class="modal info-modal">
+    <form method="dialog" class="modal-close-form"><button class="modal-close" aria-label="Close dialog">×</button></form>
+    <div class="modal-kicker"><span class="eyebrow-dot"></span> READ LESS. UNDERSTAND MORE. RETAIN LONGER.</div>
+    <h2>Learning that lasts.</h2>
+    <p class="modal-intro">Knowledge DNA turns source material into a guided loop: understand the core idea, retrieve it from memory, and apply it to a realistic situation. Your understanding score reflects practice—not time spent reading.</p>
+    <div class="info-note">Tip: Start with one concept you need to use this week. A specific learning goal makes the application challenge more useful.</div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/node_modules/cytoscape/dist/cytoscape.min.js"></script>
+  <script src="/vendor/firebase/firebase-app-compat.js"></script>
+  <script src="/vendor/firebase/firebase-auth-compat.js"></script>
+  <script src="/vendor/firebase/firebase-firestore-compat.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>
