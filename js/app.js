@@ -421,14 +421,14 @@
         { selector: 'node', style: {
           'background-color': (element) => {
             const score = element.data('score');
-            return score < 0 ? '#a594ed' : score >= 75 ? '#22d3ee' : score >= 50 ? '#f5c976' : '#fda4ad';
+            return score < 0 ? '#aa9b8a' : score >= 75 ? '#718b73' : score >= 50 ? '#d4ad64' : '#c77e72';
           },
-          label: 'data(label)', color: '#f1eefc', 'font-family': 'DM Sans, sans-serif',
+          label: 'data(label)', color: '#493c31', 'font-family': 'DM Sans, sans-serif',
           'font-size': 10, 'text-wrap': 'wrap', 'text-max-width': 76, 'text-valign': 'top',
-          'text-margin-y': -8, width: 12, height: 12, 'border-width': 3, 'border-color': '#30264f', 'border-opacity': 0.9
+          'text-margin-y': -8, width: 12, height: 12, 'border-width': 3, 'border-color': '#fffaf2', 'border-opacity': 0.95
         } },
-        { selector: 'edge', style: { width: 2, 'line-color': '#725bb4', 'curve-style': 'bezier', opacity: 0.8 } },
-        { selector: ':selected', style: { 'overlay-color': '#22d3ee', 'overlay-opacity': 0.18 } }
+        { selector: 'edge', style: { width: 2, 'line-color': '#ad987f', 'curve-style': 'bezier', opacity: 0.8 } },
+        { selector: ':selected', style: { 'overlay-color': '#718b73', 'overlay-opacity': 0.18 } }
       ]
     });
     if (material) documentGraphInstance = graph;
